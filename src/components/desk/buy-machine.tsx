@@ -397,17 +397,20 @@ function stanceWord(stance: MachineStance): [string, string] {
 
 function ClockRow({ session }: { session: SessionRead }) {
   const { tr } = useI18n();
-  const cells: [string, string][] = [
-    [tr("تهران", "Tehran"), session.tehran],
-    [tr("لندن", "London"), session.london],
-    [tr("نیویورک", "New York"), session.newYork],
+  const cells = [
+    { label: tr("تهران", "Tehran"), time: session.tehran, open: session.tehranOpen },
+    { label: tr("لندن", "London"), time: session.london, open: session.londonOpen },
+    { label: tr("نیویورک", "New York"), time: session.newYork, open: session.nyOpen },
   ];
   return (
     <ul className="flex gap-2">
-      {cells.map(([label, time]) => (
-        <li key={label} className="min-w-16 flex-1 rounded-md bg-elevated px-2 py-2">
-          <p className="text-xs text-subtle">{label}</p>
-          <p className="num text-sm text-fg">{time}</p>
+      {cells.map((cell) => (
+        <li key={cell.label} className="min-w-16 flex-1 rounded-md bg-elevated px-2 py-2">
+          <p className="text-xs text-subtle">{cell.label}</p>
+          <p className="num text-sm text-fg">{cell.time}</p>
+          <p className={cell.open ? "text-xs text-up" : "text-xs text-subtle"}>
+            {cell.open ? tr("باز", "Open") : tr("بسته", "Closed")}
+          </p>
         </li>
       ))}
     </ul>

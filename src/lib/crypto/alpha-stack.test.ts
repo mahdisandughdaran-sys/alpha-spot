@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildAlphaStack, closeTrendBias, type StackCandle } from "./alpha-stack.ts";
+import { buildAlphaStack, closeTrendBias, explainConnors, explainStochastic, type StackCandle } from "./alpha-stack.ts";
 
 function candles(closes: number[], wave = 0.006): StackCandle[] {
   return closes.map((c, i) => {
@@ -29,6 +29,20 @@ function path(start: number, steps: { n: number; daily: number }[]): number[] {
   }
   return out;
 }
+
+test("a stochastic 82 and a Connors 81 stay neutral and say why", () => {
+  const stoch = explainStochastic({ k: 82, d: 79, rising: false, crossUp: false });
+  assert.equal(stoch.vote, 0);
+  assert.match(stoch.fa, /82/);
+  assert.match(stoch.fa, /خنثی/);
+  assert.equal(stoch.fa.includes("زیر ۲۰"), false);
+  const crsi = explainConnors(81);
+  assert.equal(crsi.vote, 0);
+  assert.match(crsi.fa, /81/);
+  assert.match(crsi.fa, /خنثی/);
+  assert.equal(explainStochastic({ k: 90, d: 88, rising: true, crossUp: false }).vote, -1);
+  assert.equal(explainConnors(20).vote, 1);
+});
 
 test("an established advance is not treated as a markdown", () => {
   const stack = buildAlphaStack(candles(path(100, [{ n: 180, daily: 1.004 }, { n: 8, daily: 0.994 }])));

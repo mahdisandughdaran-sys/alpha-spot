@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  actionForScore,
   altSeasonIndex,
+  altSeasonRead,
   bookHeat,
   cvdPath,
   exchangeNetflow,
+  fearGreedRead,
   flowBiasOf,
   mvrvZone,
   nuplFromMvrv,
@@ -22,14 +25,47 @@ function candle(c: number, extra?: Partial<Candle>): Candle {
   return { t: 0, o: c, h: c * 1.01, l: c * 0.99, c, v: 10, tb: 5, ...extra };
 }
 
-test("NUPL is the MVRV identity", () => {
+test("NUPL is the MVRV identity, and a mild discount is not capitulation", () => {
   const nupl = nuplFromMvrv(1.56);
   assert.ok(nupl != null);
   assert.ok(Math.abs(nupl - (1 - 1 / 1.56)) < 1e-12);
   assert.equal(mvrvZone(1.56), "optimism");
   assert.equal(nuplZone(nupl), "optimism");
   assert.equal(mvrvZone(0.7), "capitulation");
+  assert.equal(nuplZone(nuplFromMvrv(0.7)), "capitulation");
+  const mild = nuplFromMvrv(0.9);
+  assert.ok(mild != null && Math.abs(mild - (1 - 1 / 0.9)) < 1e-12);
+  assert.equal(mvrvZone(0.9), "value");
+  assert.equal(nuplZone(mild), "value");
   assert.equal(mvrvZone(3.5), "euphoria");
+});
+
+test("fear adds points and only hot greed removes them", () => {
+  const fear = fearGreedRead(10);
+  assert.equal(fear.band, "fear");
+  assert.equal(fear.delta, 3);
+  assert.equal(fear.noteFa.includes("طمع داغ، امتیاز انباشت را کمی کم می‌کند"), false);
+  assert.equal(fearGreedRead(80).delta, -4);
+  assert.equal(fearGreedRead(80).band, "greed");
+  assert.equal(fearGreedRead(50).delta, 0);
+  assert.equal(fearGreedRead(75).band, "mid");
+});
+
+test("the buy line is the score", () => {
+  assert.equal(actionForScore(75), "accumulate");
+  assert.equal(actionForScore(70), "accumulate");
+  assert.equal(actionForScore(69.9), "watch");
+  assert.equal(actionForScore(52), "watch");
+  assert.equal(actionForScore(51.9), "avoid");
+});
+
+test("alt breadth with dominance still near 50 is not an alt badge", () => {
+  const held = altSeasonRead(80, 51.5);
+  assert.equal(held.badge, "neutral");
+  assert.match(held.fa, /دستور خرید نیست/);
+  assert.match(held.fa, /51\.5/);
+  assert.equal(altSeasonRead(80, 42).badge, "alt");
+  assert.equal(altSeasonRead(20, 60).badge, "btc");
 });
 
 test("exchange outflow is the spot-friendly bias", () => {
@@ -134,6 +170,8 @@ test("a washed-out bid with buy delta outranks a vertical chase", () => {
   });
   assert.ok(good && chase);
   assert.ok(good.score > chase.score);
+  assert.equal(good.action, actionForScore(good.score));
+  assert.equal(chase.action, actionForScore(chase.score));
   assert.equal(good.action === "avoid", false);
   assert.equal(chase.cvdBias === "buy", false);
 });

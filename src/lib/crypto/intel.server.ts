@@ -1,6 +1,7 @@
 import {
-  altSeasonCopy,
+  ACCUMULATE_SCORE,
   altSeasonIndex,
+  altSeasonRead,
   bookHeat,
   exchangeNetflow,
   flowBiasOf,
@@ -66,6 +67,7 @@ export type SpotIntel = {
   fearGreed: number | null;
   dominance: number | null;
   altSeason: number;
+  altSeasonBadge: "alt" | "btc" | "neutral";
   altSeasonFa: string;
   altSeasonEn: string;
   marketFa: string;
@@ -400,7 +402,7 @@ export async function buildSpotIntel(): Promise<SpotIntel> {
   const chainScore = onchainScore(onchain.mvrv, nupl, onchain.flowIn7d, onchain.flowOut7d);
   const returns = books.map((row) => ({ symbol: row.coin.symbol, ret30: returnOver(row.candles, 30) }));
   const season = altSeasonIndex(returns, btcRet30);
-  const seasonCopy = altSeasonCopy(season);
+  const seasonCopy = altSeasonRead(season, fundamentals.dominance);
   const market = {
     onchainScore: chainScore,
     mvrv: onchain.mvrv,
@@ -455,10 +457,10 @@ export async function buildSpotIntel(): Promise<SpotIntel> {
     lead.action === "accumulate"
       ? { fa: "انباشت پله‌ای", en: "staged accumulation" }
       : lead.action === "watch"
-        ? { fa: "پایش، نه خرید فوری", en: "watch, not an immediate buy" }
+        ? { fa: "پایش، چون امتیاز به خط خرید نرسیده", en: "watch, because the score is under the buy line" }
         : { fa: "اجتناب", en: "avoid" };
-  const leadFa = `حکم رادار: ${lead.nameFa} (${lead.symbol}) — ${stance.fa}. امتیاز ${lead.score.toFixed(0)} از ۱۰۰.`;
-  const leadEn = `Radar call: ${lead.nameEn} (${lead.symbol}) — ${stance.en}. Score ${lead.score.toFixed(0)} out of 100.`;
+  const leadFa = `حکم رادار: ${lead.nameFa} (${lead.symbol}) — ${stance.fa}. امتیاز ${lead.score.toFixed(0)} از ۱۰۰. خط خرید ${ACCUMULATE_SCORE} است و برچسب از خود همین امتیاز می‌آید.`;
+  const leadEn = `Radar call: ${lead.nameEn} (${lead.symbol}) — ${stance.en}. Score ${lead.score.toFixed(0)} out of 100. The buy line is ${ACCUMULATE_SCORE}, and the label comes from that score.`;
 
   if (!coins.length) {
     throw new Error("رادار اسپات به دفتر بازار وصل نشد. چند لحظه بعد دوباره تلاش کن.");
@@ -498,6 +500,7 @@ export async function buildSpotIntel(): Promise<SpotIntel> {
     fearGreed: fundamentals.fear,
     dominance: fundamentals.dominance,
     altSeason: season,
+    altSeasonBadge: seasonCopy.badge,
     altSeasonFa: seasonCopy.fa,
     altSeasonEn: seasonCopy.en,
     marketFa: note.fa,

@@ -274,7 +274,7 @@ export function buildAlphaStack(candles: StackCandle[]): AlphaStack {
     }),
   );
 
-  const stochVote = stoch == null ? 0 : stoch.crossUp && stoch.k < 45 ? 1 : stoch.k > 85 ? -1 : stoch.k < 25 && stoch.rising ? 1 : 0;
+  const stochRead = explainStochastic(stoch);
   readings.push(
     reading({
       key: "stoch-rsi",
@@ -282,21 +282,15 @@ export function buildAlphaStack(candles: StackCandle[]): AlphaStack {
       labelFa: "استوکاستیک RSI",
       labelEn: "Stochastic RSI",
       value: stoch == null ? "—" : stoch.k.toFixed(0),
-      tone: toneOf(stochVote),
+      tone: toneOf(stochRead.vote),
       weight: 7,
-      vote: stochVote,
-      detailFa:
-        stoch == null
-          ? "استوکاستیک RSI کامل نشد."
-          : `%K ${stoch.k.toFixed(0)} و %D ${stoch.d.toFixed(0)}. برگشت از زیر ۲۰ تأیید مومنتوم است. بالای ۸۵ خرید تازه را گران می‌کند.`,
-      detailEn:
-        stoch == null
-          ? "Stochastic RSI was incomplete."
-          : `%K ${stoch.k.toFixed(0)} and %D ${stoch.d.toFixed(0)}. A turn up from under 20 confirms momentum. Above 85 makes a fresh buy expensive.`,
+      vote: stochRead.vote,
+      detailFa: stochRead.fa,
+      detailEn: stochRead.en,
     }),
   );
 
-  const crsiVote = crsi == null ? 0 : crsi < 25 ? 1 : crsi > 85 ? -1 : crsi < 45 ? 1 : 0;
+  const crsiRead = explainConnors(crsi);
   readings.push(
     reading({
       key: "connors",
@@ -304,17 +298,11 @@ export function buildAlphaStack(candles: StackCandle[]): AlphaStack {
       labelFa: "RSI کانرز",
       labelEn: "Connors RSI",
       value: crsi == null ? "—" : crsi.toFixed(0),
-      tone: toneOf(crsiVote === 1 && (crsi ?? 100) < 25 ? 1 : crsiVote),
+      tone: toneOf(crsiRead.vote),
       weight: 5,
-      vote: crsiVote,
-      detailFa:
-        crsi == null
-          ? "RSI کانرز به صد روز بازده نیاز دارد."
-          : `ترکیب RSI سه‌روزه، RSI رشته روزهای هم‌جهت، و رتبه درصدی بازده: ${crsi.toFixed(0)}. زیر ۲۵ محل است، بالای ۸۵ کشیدگی.`,
-      detailEn:
-        crsi == null
-          ? "Connors RSI needs one hundred days of returns."
-          : `RSI(3), the streak RSI, and the percent rank of the return combine to ${crsi.toFixed(0)}. Under 25 is location. Above 85 is extension.`,
+      vote: crsiRead.vote,
+      detailFa: crsiRead.fa,
+      detailEn: crsiRead.en,
     }),
   );
 
@@ -1024,6 +1012,61 @@ function macdHist(closes: number[]): { hist: number; rising: boolean } | null {
   const hist = macd[last]! - signal[last]!;
   const prevHist = macd[prev]! - signal[prev]!;
   return { hist, rising: hist > prevHist };
+}
+
+export function explainStochastic(
+  stoch: { k: number; d: number; rising: boolean; crossUp: boolean } | null,
+): { vote: -1 | 0 | 1; fa: string; en: string } {
+  if (!stoch) return { vote: 0, fa: "استوکاستیک RSI کامل نشد.", en: "Stochastic RSI was incomplete." };
+  const vote: -1 | 0 | 1 = stoch.crossUp && stoch.k < 45 ? 1 : stoch.k > 85 ? -1 : stoch.k < 25 && stoch.rising ? 1 : 0;
+  const k = Math.round(stoch.k);
+  const d = Math.round(stoch.d);
+  const whyFa =
+    vote > 0 && stoch.crossUp && stoch.k < 45
+      ? `${k} با تقاطع صعودی زیر ۴۵ است، پس برگشت تأیید می‌شود.`
+      : vote > 0
+        ? `${k} زیر ۲۵ و در حال بالا آمدن است، پس برگشت تأیید می‌شود.`
+        : vote < 0
+          ? `${k} بالای ۸۵ است، پس خرید تازه گران است.`
+          : `${k} نه زیر ۲۵ در حال صعود است، نه تقاطع صعودی زیر ۴۵، و نه بالای ۸۵. رأی خنثی می‌ماند.`;
+  const whyEn =
+    vote > 0 && stoch.crossUp && stoch.k < 45
+      ? `${k} crossed up under 45, so the turn is confirmed.`
+      : vote > 0
+        ? `${k} is under 25 and rising, so the turn is confirmed.`
+        : vote < 0
+          ? `${k} is above 85, so a fresh buy is expensive.`
+          : `${k} is not rising from under 25, not a bullish cross under 45, and not above 85. The vote stays neutral.`;
+  return { vote, fa: `%K ${k} و %D ${d}. ${whyFa}`, en: `%K ${k} and %D ${d}. ${whyEn}` };
+}
+
+export function explainConnors(crsi: number | null): { vote: -1 | 0 | 1; fa: string; en: string } {
+  if (crsi == null) {
+    return { vote: 0, fa: "RSI کانرز به صد روز بازده نیاز دارد.", en: "Connors RSI needs one hundred days of returns." };
+  }
+  const vote: -1 | 0 | 1 = crsi < 25 ? 1 : crsi > 85 ? -1 : crsi < 45 ? 1 : 0;
+  const n = Math.round(crsi);
+  const whyFa =
+    crsi < 25
+      ? `${n} زیر ۲۵ است: محل است و رأی مثبت می‌گیرد.`
+      : crsi < 45
+        ? `${n} زیر ۴۵ است: هنوز محل حساب می‌شود و رأی مثبت می‌گیرد.`
+        : crsi > 85
+          ? `${n} بالای ۸۵ است: کشیدگی است و رأی منفی می‌گیرد.`
+          : `${n} بین ۴۵ و ۸۵ است. زیر ۲۵ محل است، تا زیر ۴۵ هنوز مثبت است، و بالای ۸۵ کشیدگی است. هیچ‌کدام نیست، پس رأی خنثی می‌ماند.`;
+  const whyEn =
+    crsi < 25
+      ? `${n} is under 25: that is location, and the vote is positive.`
+      : crsi < 45
+        ? `${n} is under 45: still location, and the vote is positive.`
+        : crsi > 85
+          ? `${n} is above 85: that is extension, and the vote is negative.`
+          : `${n} sits between 45 and 85. Under 25 is location, under 45 is still positive, and above 85 is extension. This reading is none of those, so the vote stays neutral.`;
+  return {
+    vote,
+    fa: `ترکیب RSI سه‌روزه، RSI رشته روزهای هم‌جهت، و رتبه درصدی بازده: ${n}. ${whyFa}`,
+    en: `RSI(3), the streak RSI, and the percent rank of the return combine to ${n}. ${whyEn}`,
+  };
 }
 
 function stochasticRsi(closes: number[]): { k: number; d: number; rising: boolean; crossUp: boolean } | null {

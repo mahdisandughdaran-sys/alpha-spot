@@ -18,6 +18,23 @@ export type SpotAction = "accumulate" | "watch" | "avoid";
 export type SideBias = "buy" | "sell" | "flat";
 export type DivergenceKind = "bullish" | "bearish" | "none";
 
+/** A reading at or above this is an accumulation. The label is not allowed to disagree. */
+export const ACCUMULATE_SCORE = 70;
+/** Below the buy line, still not an avoid. */
+export const WATCH_SCORE = 52;
+/** Fear at or under this adds to the accumulation score. Hot greed starts at 80, not here. */
+export const FEAR_BOOST_AT = 25;
+/** Only a reading at or above this trims the accumulation score. */
+export const GREED_CUT_AT = 80;
+/**
+ * Cycle-floor capitulation. Under 1 is only historically cheap.
+ * 0.80 is the same point as NUPL −0.25, because NUPL = 1 − 1/MVRV.
+ */
+export const MVRV_CAPITULATION = 0.8;
+export const NUPL_CAPITULATION = 1 - 1 / MVRV_CAPITULATION;
+/** Breadth can be high while Bitcoin still owns the tape. The alt badge needs dominance under this. */
+export const ALT_SEASON_DOMINANCE = 50;
+
 export type IntelFactor = {
   key: string;
   labelFa: string;
@@ -88,7 +105,7 @@ export function nuplFromMvrv(mvrv: number): number | null {
 
 export function mvrvZone(mvrv: number | null): Zone {
   if (mvrv == null || !Number.isFinite(mvrv)) return "unknown";
-  if (mvrv < 1) return "capitulation";
+  if (mvrv < MVRV_CAPITULATION) return "capitulation";
   if (mvrv < 1.5) return "value";
   if (mvrv < 2.4) return "optimism";
   if (mvrv < 3.2) return "belief";
@@ -97,7 +114,7 @@ export function mvrvZone(mvrv: number | null): Zone {
 
 export function nuplZone(nupl: number | null): Zone {
   if (nupl == null || !Number.isFinite(nupl)) return "unknown";
-  if (nupl < 0) return "capitulation";
+  if (nupl < NUPL_CAPITULATION) return "capitulation";
   if (nupl < 0.25) return "value";
   if (nupl < 0.5) return "optimism";
   if (nupl < 0.75) return "belief";
@@ -629,15 +646,10 @@ export function scoreCoin(input: CoinMathInput): CoinMath | null {
   ];
 
   const weighted = factors.reduce((sum, f) => sum + f.score * f.weight, 0);
-  let score = weighted;
-  if (input.market.fearGreed != null) {
-    if (input.market.fearGreed >= 80) score -= 4;
-    if (input.market.fearGreed <= 25) score += 3;
-  }
+  let score = weighted + fearGreedRead(input.market.fearGreed).delta;
   score = round1(clamp(score, 0, 100));
-  let action: SpotAction = score >= 70 ? "accumulate" : score >= 52 ? "watch" : "avoid";
-  if (input.market.onchainScore < 28 && action === "accumulate") action = "watch";
-  if (divergence.kind === "bearish" && divergence.tf === "both" && action === "accumulate") action = "watch";
+  // The chip is the score. Do not relabel a 70+ reading as watch without moving the number.
+  const action = actionForScore(score);
 
   const ranked = [...factors].sort((a, b) => Math.abs(b.score - 50) * b.weight - Math.abs(a.score - 50) * a.weight);
   return {
@@ -713,23 +725,105 @@ export function altSeasonIndex(returns: Array<{ symbol: string; ret30: number | 
   return Math.round((wins / alts.length) * 100);
 }
 
-export function altSeasonCopy(index: number): { fa: string; en: string } {
-  if (index >= 75) {
+export function altSeasonRead(index: number, dominance: number | null): {
+  badge: "alt" | "btc" | "neutral";
+  fa: string;
+  en: string;
+} {
+  const dom = dominance != null && Number.isFinite(dominance) ? dominance : null;
+  const domFa = dom == null ? "" : ` دامیننس ${dom.toFixed(1)}٪ است.`;
+  const domEn = dom == null ? "" : ` Dominance is ${dom.toFixed(1)}%.`;
+  if (index >= 75 && dom != null && dom < ALT_SEASON_DOMINANCE) {
     return {
-      fa: "فصل آلت: بیشتر نام‌ها در ۳۰ روز از بیت‌کوین جلوترند.",
-      en: "Alt season: most names beat Bitcoin over 30 days.",
+      badge: "alt",
+      fa: `فصل آلت: ${index} نام از ۱۰۰ در ۳۰ روز از بیت‌کوین جلوترند و دامیننس زیر ${ALT_SEASON_DOMINANCE} است.${domFa} این جلو افتادن به‌تنهایی دستور خرید نیست.`,
+      en: `Alt season: ${index} of 100 names beat Bitcoin over 30 days and dominance is under ${ALT_SEASON_DOMINANCE}.${domEn} That lead alone is not a buy order.`,
+    };
+  }
+  if (index >= 75) {
+    const stillFa =
+      dom == null
+        ? " دامیننس نیامده، پس نشان آلت نمی‌گیرد."
+        : ` این جلو افتادن دستور خرید نیست و دامیننس هنوز ${dom.toFixed(1)}٪ است، پس نشان آلت نمی‌گیرد.`;
+    const stillEn =
+      dom == null
+        ? " Dominance did not arrive, so this does not take the alt badge."
+        : ` That lead is not a buy order and dominance is still ${dom.toFixed(1)}%, so this does not take the alt badge.`;
+    return {
+      badge: "neutral",
+      fa: `${index} نام از ۱۰۰ در ۳۰ روز از بیت‌کوین جلوترند.${stillFa}`,
+      en: `${index} of 100 names beat Bitcoin over 30 days.${stillEn}`,
     };
   }
   if (index <= 25) {
     return {
-      fa: "فصل بیت‌کوین: بیشتر آلت‌ها از BTC عقب‌اند. ورود آلت باید سخت‌گیرانه باشد.",
-      en: "Bitcoin season: most alts lag BTC. Alt entries should be strict.",
+      badge: "btc",
+      fa: `فصل بیت‌کوین: بیشتر آلت‌ها از BTC عقب‌اند.${domFa} ورود آلت باید سخت‌گیرانه باشد.`,
+      en: `Bitcoin season: most alts lag BTC.${domEn} Alt entries should be strict.`,
     };
   }
   return {
-    fa: "چرخه خنثی: نه فصل آلت است و نه سلطهٔ کامل بیت‌کوین.",
-    en: "Neutral cycle: neither alt season nor a full Bitcoin grip.",
+    badge: "neutral",
+    fa: `چرخه خنثی: نه فصل آلت است و نه سلطهٔ کامل بیت‌کوین.${domFa}`,
+    en: `Neutral cycle: neither alt season nor a full Bitcoin grip.${domEn}`,
   };
+}
+
+export function fearGreedRead(value: number | null): {
+  band: "fear" | "greed" | "mid" | "unknown";
+  delta: number;
+  labelFa: string;
+  labelEn: string;
+  noteFa: string;
+  noteEn: string;
+} {
+  const ruleFa = `قانون مدل: ترسِ ${FEAR_BOOST_AT} و پایین‌تر ۳ امتیاز به انباشت اضافه می‌کند. فقط شاخص ${GREED_CUT_AT} به بالا ۴ امتیاز کم می‌کند.`;
+  const ruleEn = `Model rule: fear at ${FEAR_BOOST_AT} or below adds 3 accumulation points. Only a reading of ${GREED_CUT_AT} or above removes 4.`;
+  if (value == null || !Number.isFinite(value)) {
+    return {
+      band: "unknown",
+      delta: 0,
+      labelFa: "—",
+      labelEn: "—",
+      noteFa: ruleFa,
+      noteEn: ruleEn,
+    };
+  }
+  const n = Math.round(value);
+  if (value <= FEAR_BOOST_AT) {
+    return {
+      band: "fear",
+      delta: 3,
+      labelFa: "ترس",
+      labelEn: "Fear",
+      noteFa: `شاخص ${n} ترس است، نه طمع. ${ruleFa} این خوانش ۳ امتیاز اضافه می‌کند و چیزی کم نمی‌کند.`,
+      noteEn: `A reading of ${n} is fear, not greed. ${ruleEn} This reading adds 3 points and does not cut any.`,
+    };
+  }
+  if (value >= GREED_CUT_AT) {
+    return {
+      band: "greed",
+      delta: -4,
+      labelFa: "طمع",
+      labelEn: "Greed",
+      noteFa: `شاخص ${n} طمع داغ است. ${ruleFa} این خوانش ۴ امتیاز کم می‌کند.`,
+      noteEn: `A reading of ${n} is hot greed. ${ruleEn} This reading removes 4 points.`,
+    };
+  }
+  return {
+    band: "mid",
+    delta: 0,
+    labelFa: "میانه",
+    labelEn: "Mid",
+    noteFa: `شاخص ${n} نه ترسِ ${FEAR_BOOST_AT} و پایین‌تر است و نه طمعِ ${GREED_CUT_AT} به بالا. امتیاز انباشت از این خانه عوض نمی‌شود. ${ruleFa}`,
+    noteEn: `A reading of ${n} is neither fear at ${FEAR_BOOST_AT} or below nor greed at ${GREED_CUT_AT} or above. This cell does not change the accumulation score. ${ruleEn}`,
+  };
+}
+
+export function actionForScore(score: number): SpotAction {
+  if (score >= ACCUMULATE_SCORE) return "accumulate";
+  if (score >= WATCH_SCORE) return "watch";
+  return "avoid";
 }
 
 function round1(n: number): number {

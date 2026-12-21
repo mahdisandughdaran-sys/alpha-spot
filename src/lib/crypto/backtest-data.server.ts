@@ -2,16 +2,20 @@ import { readCache, writeCache } from "./cache.server.ts";
 import { BACKTEST_UNIVERSE, simulateSpotBacktest, type BtBar, type BacktestReport, type BtSeries } from "./backtest.ts";
 import { loadDominanceSeries } from "./dominance.server.ts";
 import { simulateOpportunityBacktest, type OpportunityBacktestReport } from "./opportunity-backtest.ts";
-import { replayRotation, type RotationReplay, type RotationSeries } from "./rotation.ts";
+import { replayRotation, ROTATION_HISTORY_FROM_MS, type RotationReplay, type RotationSeries } from "./rotation.ts";
 import { msg } from "@/lib/i18n/lex";
 
 const BINANCE = "https://data-api.binance.vision/api/v3";
 const FRESH_SEC = 12 * 60 * 60;
 const STALE_SEC = 14 * 24 * 60 * 60;
-/** Keep 2022. The old slice(-1200) started after that crash. */
-const HISTORY_FROM = Date.UTC(2022, 0, 1);
+/** Keep 2022. Bars before this open used to leak in from the last 1,000-candle page. */
+const HISTORY_FROM = ROTATION_HISTORY_FROM_MS;
 
 type RawKline = [number, string, string, string, string, string, number, string];
+
+function clipHistory(bars: BtBar[]): BtBar[] {
+  return bars.filter((bar) => bar.t >= HISTORY_FROM);
+}
 
 function barsFrom(raw: unknown): BtBar[] {
   if (!Array.isArray(raw)) return [];
@@ -65,7 +69,7 @@ async function loadSymbol(symbol: string): Promise<BtBar[] | null> {
   const cached = await readCache(key, FRESH_SEC);
   if (cached) {
     const parsed = barsFrom(JSON.parse(cached) as unknown);
-    if (parsed.length > 400 && (parsed[0]?.t ?? Infinity) <= HISTORY_FROM) return parsed;
+    if (parsed.length > 400 && (parsed[0]?.t ?? Infinity) <= HISTORY_FROM) return clipHistory(parsed);
   }
   const dedup = new Map<number, unknown>();
   let endTime: number | undefined;
@@ -84,13 +88,13 @@ async function loadSymbol(symbol: string): Promise<BtBar[] | null> {
     const stale = await readCache(key, STALE_SEC);
     if (!stale) return null;
     const parsed = barsFrom(JSON.parse(stale) as unknown);
-    return parsed.length > 200 ? parsed : null;
+    return parsed.length > 200 ? clipHistory(parsed) : null;
   }
   const raw = [...dedup.values()].sort(
     (a, b) => Number((a as RawKline)[0]) - Number((b as RawKline)[0]),
   );
   await writeCache(key, JSON.stringify(raw));
-  const bars = barsFrom(raw);
+  const bars = clipHistory(barsFrom(raw));
   return bars.length > 200 ? bars : null;
 }
 

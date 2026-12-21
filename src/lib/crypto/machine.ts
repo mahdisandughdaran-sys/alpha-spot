@@ -11,6 +11,9 @@ export type SessionRead = {
   tehran: string;
   london: string;
   newYork: string;
+  londonOpen: boolean;
+  nyOpen: boolean;
+  tehranOpen: boolean;
   labelFa: string;
   labelEn: string;
   adviceFa: string;
@@ -91,47 +94,82 @@ export function readSession(now = new Date()): SessionRead {
   const nyH = hourIn(now, "America/New_York");
   const utcDay = now.getUTCDay();
   const weekend = utcDay === 0 || utcDay === 6;
-  const londonOpen = londonH >= 8 && londonH < 16;
-  const nyOpen = nyH >= 8 && nyH < 17;
-  const tehranDesk = tehranH >= 11 && tehranH < 24;
+  // London desk is 08:00–16:00 local. 16:00 itself is already closed.
+  const londonOpen = !weekend && londonH >= 8 && londonH < 16;
+  const nyOpen = !weekend && nyH >= 8 && nyH < 17;
+  const tehranOpen = tehranH >= 11 && tehranH < 24;
   let quality: SessionQuality = "thin";
   if (weekend) quality = "weekend";
   else if (londonOpen && nyOpen) quality = "prime";
-  else if (londonOpen || nyOpen || tehranDesk) quality = "local";
+  else if (londonOpen || nyOpen || tehranOpen) quality = "local";
 
-  const label: Record<SessionQuality, [string, string]> = {
-    prime: ["همپوشانی لندن و نیویورک", "London–New York overlap"],
-    local: ["یکی از میزها باز است", "One major desk is open"],
-    thin: ["نقدینگی نازک", "Thin liquidity"],
-    weekend: ["آخر هفته", "Weekend tape"],
-  };
-  const advice: Record<SessionQuality, [string, string]> = {
-    prime: [
-      "بهترین ساعت برای لیمیت. اسپرد معمولاً تنگ‌تر است.",
-      "Best hour for limits. Spreads are usually tighter.",
-    ],
-    local: [
-      "لیمیت بنویس. اگر فقط تهران بیدار است، روی آلت کم‌عمق مارکت نزن.",
-      "Use a limit. If only Tehran is awake, do not market a thin alt.",
-    ],
-    thin: [
-      "دفتر سفارش خلوت است. حجم را کوچک‌تر و فقط لیمیت بگذار.",
-      "The book is quiet. Size down and use a limit only.",
-    ],
-    weekend: [
-      "میز سهام بسته است. اسپات باز است، ولی اسپرد می‌تواند گشاد شود.",
-      "Equity desks are shut. Spot is open, but spreads can widen.",
-    ],
-  };
+  const copy = deskCopy({ weekend, londonOpen, nyOpen, tehranOpen });
   return {
     quality,
     tehran: clockIn(now, "Asia/Tehran"),
     london: clockIn(now, "Europe/London"),
     newYork: clockIn(now, "America/New_York"),
-    labelFa: label[quality][0],
-    labelEn: label[quality][1],
-    adviceFa: advice[quality][0],
-    adviceEn: advice[quality][1],
+    londonOpen,
+    nyOpen,
+    tehranOpen,
+    labelFa: copy.labelFa,
+    labelEn: copy.labelEn,
+    adviceFa: copy.adviceFa,
+    adviceEn: copy.adviceEn,
+  };
+}
+
+function deskCopy(input: {
+  weekend: boolean;
+  londonOpen: boolean;
+  nyOpen: boolean;
+  tehranOpen: boolean;
+}): Pick<SessionRead, "labelFa" | "labelEn" | "adviceFa" | "adviceEn"> {
+  if (input.weekend) {
+    return {
+      labelFa: "آخر هفته. میز لندن و نیویورک بسته‌اند.",
+      labelEn: "Weekend. The London and New York desks are closed.",
+      adviceFa: "اسپات باز است، ولی اسپرد می‌تواند گشاد شود. فقط لیمیت.",
+      adviceEn: "Spot is open, but spreads can widen. Use a limit only.",
+    };
+  }
+  if (input.londonOpen && input.nyOpen) {
+    return {
+      labelFa: "لندن و نیویورک هر دو بازند.",
+      labelEn: "London and New York are both open.",
+      adviceFa: "بهترین ساعت برای لیمیت. اسپرد معمولاً تنگ‌تر است.",
+      adviceEn: "Best hour for limits. Spreads are usually tighter.",
+    };
+  }
+  if (input.nyOpen) {
+    return {
+      labelFa: "نیویورک باز است. لندن بسته است.",
+      labelEn: "New York is open. London is closed.",
+      adviceFa: "میز لندن فقط از ساعت ۸ تا ۱۶ باز است. الان فقط نیویورک باز است؛ لیمیت بنویس.",
+      adviceEn: "The London desk is open only from 08:00 to 16:00. Only New York is open now; use a limit.",
+    };
+  }
+  if (input.londonOpen) {
+    return {
+      labelFa: "لندن باز است. نیویورک بسته است.",
+      labelEn: "London is open. New York is closed.",
+      adviceFa: "میز نیویورک از ساعت ۸ تا ۱۷ به وقت خودش باز است. الان فقط لندن باز است؛ لیمیت بنویس.",
+      adviceEn: "The New York desk is open from 08:00 to 17:00 local. Only London is open now; use a limit.",
+    };
+  }
+  if (input.tehranOpen) {
+    return {
+      labelFa: "فقط تهران بیدار است. لندن و نیویورک بسته‌اند.",
+      labelEn: "Only Tehran is awake. London and New York are closed.",
+      adviceFa: "روی آلت کم‌عمق مارکت نزن. فقط لیمیت.",
+      adviceEn: "Do not market a thin alt. Use a limit only.",
+    };
+  }
+  return {
+    labelFa: "نقدینگی نازک. لندن و نیویورک بسته‌اند.",
+    labelEn: "Thin liquidity. London and New York are closed.",
+    adviceFa: "دفتر سفارش خلوت است. حجم را کوچک‌تر و فقط لیمیت بگذار.",
+    adviceEn: "The book is quiet. Size down and use a limit only.",
   };
 }
 

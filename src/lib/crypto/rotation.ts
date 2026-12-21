@@ -12,9 +12,12 @@ export const ROTATION_CONFIRM = 3;
 /** Median daily quote volume, in USD. Thin names stay out. */
 export const ROTATION_VOLUME = 2_000_000;
 export const ROTATION_COST_BPS = 15;
+/** Daily candles before this open are discarded. The machine's history starts here, not in 2021. */
+export const ROTATION_HISTORY_FROM_MS = Date.UTC(2022, 0, 1);
+/** Second window only. The headline equity is the full sample, never this slice. */
+export const ROTATION_RECENT_FROM_MS = Date.UTC(2023, 0, 1);
 
 const DAY = 86_400_000;
-const RECENT_FROM = Date.UTC(2023, 0, 1);
 
 export type RotationBar = { t: number; c: number; q: number };
 
@@ -349,7 +352,7 @@ export function replayRotation(series: RotationSeries[]): RotationReplay | null 
     if (net > 0) winners += 1;
     tradedDays += 1;
     if (fromMs === 0) fromMs = day * DAY;
-    if (day * DAY >= RECENT_FROM) {
+    if (day * DAY >= ROTATION_RECENT_FROM_MS) {
       recentDays += 1;
       recentEquity *= 1 + net;
       recentBtc *= 1 + bret;

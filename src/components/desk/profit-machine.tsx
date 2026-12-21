@@ -10,8 +10,10 @@ import {
   ROTATION_BREADTH,
   ROTATION_CONFIRM,
   ROTATION_COST_BPS,
+  ROTATION_HISTORY_FROM_MS,
   ROTATION_LOOKBACK,
   ROTATION_MARGIN,
+  ROTATION_RECENT_FROM_MS,
   type RotationReplay,
   type RotationSleeve,
 } from "@/lib/crypto/rotation";
@@ -75,7 +77,10 @@ export function ProfitMachine() {
           {status === "loading" ? (
             <>
               <LoaderCircle className="size-4 animate-spin" />
-              {tr("خواندن تاریخ از ۲۰۲۲", "Reading history from 2022")}
+              {tr(
+                `خواندن کندل از ${stamp(new Date(ROTATION_HISTORY_FROM_MS).toISOString(), locale)}`,
+                `Reading candles from ${stamp(new Date(ROTATION_HISTORY_FROM_MS).toISOString(), locale)}`,
+              )}
             </>
           ) : (
             tr("محاسبه دوباره", "Run again")
@@ -137,6 +142,13 @@ export function ProfitMachine() {
             </ul>
           </div>
 
+          <p className="text-sm leading-relaxed text-fg">
+            {tr(
+              `این سه عدد کل نمونه است، از ${stamp(report.from, locale)} تا ${stamp(report.to, locale)}. برش ۲۰۲۳ پایین‌تر عدد دیگری است و مال این کارت نیست.`,
+              `These three figures are the full sample, from ${stamp(report.from, locale)} to ${stamp(report.to, locale)}. The 2023 slice below is a different number and does not belong to this card.`,
+            )}
+          </p>
+
           <div className="grid gap-3 sm:grid-cols-3">
             <Wealth
               label={tr("اگر با ماشین می‌خریدی", "If you bought with the machine")}
@@ -168,12 +180,12 @@ export function ProfitMachine() {
           <p className="text-sm leading-relaxed text-fg">
             {edge >= 0
               ? tr(
-                  `اگر از اول این نمونه ${START_USD.toLocaleString("en-US")} دلار با ماشین خریده می‌شد، الان حدود ${usd(START_USD * report.equity)} دلار بود. هولد بیت‌کوین همان پول را به ${usd(START_USD * report.btcEquity)} دلار می‌رساند. ماشین ${multiple == null ? "—" : multiple.toFixed(1)} برابر هولد تمام کرده.`,
-                  `If ${START_USD.toLocaleString("en-US")} dollars had followed the machine from the start of this sample, it would be about ${usd(START_USD * report.equity)} dollars now. Holding Bitcoin turns the same money into ${usd(START_USD * report.btcEquity)} dollars. The machine finished ${multiple == null ? "—" : multiple.toFixed(1)}× the hold.`,
+                  `اگر از ${stamp(report.from, locale)}، اول همین نمونه، ${START_USD.toLocaleString("en-US")} دلار با ماشین خریده می‌شد، الان حدود ${usd(START_USD * report.equity)} دلار بود. هولد بیت‌کوین همان پول را به ${usd(START_USD * report.btcEquity)} دلار می‌رساند. ماشین ${multiple == null ? "—" : multiple.toFixed(1)} برابر هولد تمام کرده.`,
+                  `If ${START_USD.toLocaleString("en-US")} dollars had followed the machine from ${stamp(report.from, locale)}, the start of this sample, it would be about ${usd(START_USD * report.equity)} dollars now. Holding Bitcoin turns the same money into ${usd(START_USD * report.btcEquity)} dollars. The machine finished ${multiple == null ? "—" : multiple.toFixed(1)}× the hold.`,
                 )
               : tr(
-                  `اگر از اول این نمونه ${START_USD.toLocaleString("en-US")} دلار با ماشین خریده می‌شد، الان حدود ${usd(START_USD * report.equity)} دلار بود، کمتر از هولد بیت‌کوین که به ${usd(START_USD * report.btcEquity)} دلار می‌رسد. عدد ساخته نشده و هزینه جابه‌جایی داخلش است.`,
-                  `If ${START_USD.toLocaleString("en-US")} dollars had followed the machine from the start of this sample, it would be about ${usd(START_USD * report.equity)} dollars now, behind holding Bitcoin at ${usd(START_USD * report.btcEquity)} dollars. The number is not fitted, and switch costs are inside it.`,
+                  `اگر از ${stamp(report.from, locale)}، اول همین نمونه، ${START_USD.toLocaleString("en-US")} دلار با ماشین خریده می‌شد، الان حدود ${usd(START_USD * report.equity)} دلار بود، کمتر از هولد بیت‌کوین که به ${usd(START_USD * report.btcEquity)} دلار می‌رسد. عدد ساخته نشده و هزینه جابه‌جایی داخلش است.`,
+                  `If ${START_USD.toLocaleString("en-US")} dollars had followed the machine from ${stamp(report.from, locale)}, the start of this sample, it would be about ${usd(START_USD * report.equity)} dollars now, behind holding Bitcoin at ${usd(START_USD * report.btcEquity)} dollars. The number is not fitted, and switch costs are inside it.`,
                 )}
           </p>
 
@@ -235,7 +247,10 @@ export function ProfitMachine() {
             <Stat label={tr("افت هولد", "Hold drop")} value={formatPct(report.btcMaxDrawdown)} />
             <Stat label={tr("جابه‌جایی", "Switches")} value={String(report.trades)} />
             <Stat
-              label={tr("از ۲۰۲۳", "Since 2023")}
+              label={tr(
+                `برش جدا از ${stamp(new Date(ROTATION_RECENT_FROM_MS).toISOString(), locale)} · ماشین / هولد`,
+                `Separate slice from ${stamp(new Date(ROTATION_RECENT_FROM_MS).toISOString(), locale)} · machine / hold`,
+              )}
               value={`${formatPct(report.recentReturn, 0)} / ${formatPct(report.recentBtcReturn, 0)}`}
             />
           </dl>
@@ -257,8 +272,8 @@ export function ProfitMachine() {
           <ul className="flex flex-col gap-1 text-xs leading-relaxed text-subtle">
             <li>
               {tr(
-                `نمونه از ${stamp(report.from, locale)} تا ${stamp(report.to, locale)}. نگاه به گذشته نیست: تصمیم هر روز فقط با ${ROTATION_LOOKBACK} روز قبل بسته می‌شود و ${ROTATION_CONFIRM} روز باید هم‌جهت بماند.`,
-                `Sample from ${stamp(report.from, locale)} to ${stamp(report.to, locale)}. No lookahead: each day uses only the prior ${ROTATION_LOOKBACK} days, and the book waits ${ROTATION_CONFIRM} agreeing closes.`,
+                `کندل از ${stamp(new Date(ROTATION_HISTORY_FROM_MS).toISOString(), locale)} است. عدد بزرگ، نمونهٔ تصمیم از ${stamp(report.from, locale)} تا ${stamp(report.to, locale)} است؛ ${ROTATION_LOOKBACK} روز اول فقط نگاه به عقب است. برش جدا پایین، از ${stamp(new Date(ROTATION_RECENT_FROM_MS).toISOString(), locale)} است و با عدد بزرگ یکی نیست. تصمیم هر روز فقط با ${ROTATION_LOOKBACK} روز قبل بسته می‌شود و ${ROTATION_CONFIRM} روز باید هم‌جهت بماند.`,
+                `Candles start ${stamp(new Date(ROTATION_HISTORY_FROM_MS).toISOString(), locale)}. The large figures are the decision sample from ${stamp(report.from, locale)} to ${stamp(report.to, locale)}; the first ${ROTATION_LOOKBACK} days are lookback only. The separate slice below starts ${stamp(new Date(ROTATION_RECENT_FROM_MS).toISOString(), locale)} and is not the large figure. Each day uses only the prior ${ROTATION_LOOKBACK} days, and the book waits ${ROTATION_CONFIRM} agreeing closes.`,
               )}
             </li>
             <li>

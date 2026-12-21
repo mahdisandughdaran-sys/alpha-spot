@@ -105,8 +105,25 @@ test("price under invalidation stands down", () => {
 test("weekday overlap is the prime session", () => {
   const session = readSession(new Date("2026-10-22T14:00:00Z"));
   assert.equal(session.quality, "prime");
+  assert.equal(session.londonOpen, true);
+  assert.equal(session.nyOpen, true);
   const weekend = readSession(new Date("2026-10-24T14:00:00Z"));
   assert.equal(weekend.quality, "weekend");
+  assert.equal(weekend.londonOpen, false);
+  assert.equal(weekend.nyOpen, false);
+});
+
+test("London after 16 is closed while New York is still open", () => {
+  const session = readSession(new Date("2026-12-18T18:20:00Z"));
+  assert.equal(session.london, "18:20");
+  assert.equal(session.newYork, "13:20");
+  assert.equal(session.londonOpen, false);
+  assert.equal(session.nyOpen, true);
+  assert.equal(session.quality, "local");
+  assert.match(session.labelFa, /نیویورک باز است/);
+  assert.match(session.labelFa, /لندن بسته است/);
+  assert.equal(session.labelFa.includes("لندن یا نیویورک"), false);
+  assert.equal(session.labelEn.includes("London or New York"), false);
 });
 
 test("the copied ticket names every rung and refuses to claim an exchange fill", () => {

@@ -5,8 +5,14 @@ import { LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPct, formatUsd } from "@/components/desk/format";
 import { loadSpotIntel, type RadarCoin, type SpotIntel } from "@/lib/crypto/intel";
-import { compactUsd, type Zone } from "@/lib/crypto/intel-math";
+import { compactUsd, fearGreedRead, type Zone } from "@/lib/crypto/intel-math";
 import { useI18n } from "@/lib/i18n/locale";
+
+const ALT_BADGE = {
+  alt: ["آلت", "Alts"],
+  btc: ["BTC", "BTC"],
+  neutral: ["خنثی", "Neutral"],
+} as const;
 
 const ZONES: Record<Zone, [string, string]> = {
   capitulation: ["تسلیم", "Capitulation"],
@@ -51,6 +57,7 @@ export function IntelDesk() {
     () => board?.coins.find((row) => row.symbol === symbol) ?? board?.coins[0] ?? null,
     [board, symbol],
   );
+  const mood = fearGreedRead(board?.fearGreed ?? null);
   const divergences = board?.coins.filter((row) => row.divergence.kind !== "none") ?? [];
 
   return (
@@ -86,7 +93,11 @@ export function IntelDesk() {
         <>
           <p className="text-sm leading-relaxed text-muted">{locale === "en" ? board.marketEn : board.marketFa}</p>
           <div className="rounded-xl bg-elevated px-4 py-4 shadow-[var(--shadow-border)]">
-            <p className="text-xs text-subtle">{tr("خروجی قابل اجرا", "Actionable call")}</p>
+            <p className="text-xs text-subtle">
+              {board.coins.find((row) => row.symbol === board.leadSymbol)?.action === "accumulate"
+                ? tr("خروجی قابل اجرا", "Actionable call")
+                : tr("حکم رادار", "Radar call")}
+            </p>
             <p className="mt-1 text-lg text-fg">{locale === "en" ? board.leadEn : board.leadFa}</p>
           </div>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
@@ -94,13 +105,19 @@ export function IntelDesk() {
               k="MVRV"
               v={board.mvrv == null ? "—" : board.mvrv.toFixed(2)}
               s={tr(...ZONES[board.mvrvZone])}
-              d={tr("ارزش بازار نسبت به ارزش تحقق‌یافته. زیر ۱ تاریخی ارزان است؛ بالای ۳٫۲ سرخوشی.", "Market value over realized value. Under 1 is historically cheap; over 3.2 is euphoria.")}
+              d={tr(
+                "ارزش بازار نسبت به ارزش تحقق‌یافته. زیر ۱ تاریخی ارزان است و برچسبش ارزش است، نه تسلیم. تسلیم فقط زیر ۰٫۸ است. بالای ۳٫۲ سرخوشی.",
+                "Market value over realized value. Under 1 is historically cheap and the label is value, not capitulation. Capitulation is only under 0.8. Over 3.2 is euphoria.",
+              )}
             />
             <Metric
               k="NUPL"
               v={board.nupl == null ? "—" : board.nupl.toFixed(2)}
               s={tr(...ZONES[board.nuplZone])}
-              d={tr("از روی MVRV ساخته می‌شود: ۱ منهای یک‌تقسیم‌بر MVRV. سود تحقق‌نیافتهٔ شبکه.", "Derived from MVRV: 1 minus 1/MVRV. The network’s unrealized profit.")}
+              d={tr(
+                "از روی MVRV ساخته می‌شود: ۱ منهای یک‌تقسیم‌بر MVRV. زیر صفر به‌تنهایی تسلیم نیست. تسلیم از ۰٫۲۵− است، همان MVRV ۰٫۸.",
+                "Derived from MVRV: 1 minus 1/MVRV. Below zero alone is not capitulation. Capitulation starts at −0.25, the same point as MVRV 0.8.",
+              )}
             />
             <Metric
               k={tr("جریان ۷روز", "7d netflow")}
@@ -131,14 +148,14 @@ export function IntelDesk() {
             <Metric
               k={tr("فصل آلت", "Alt season")}
               v={String(board.altSeason)}
-              s={board.altSeason >= 75 ? tr("آلت", "Alts") : board.altSeason <= 25 ? "BTC" : tr("خنثی", "Neutral")}
+              s={tr(ALT_BADGE[board.altSeasonBadge][0], ALT_BADGE[board.altSeasonBadge][1])}
               d={locale === "en" ? board.altSeasonEn : board.altSeasonFa}
             />
             <Metric
               k={tr("ترس/طمع", "Fear/greed")}
               v={board.fearGreed == null ? "—" : String(Math.round(board.fearGreed))}
-              s={board.fearGreed == null ? "—" : board.fearGreed >= 75 ? tr("طمع", "Greed") : board.fearGreed <= 30 ? tr("ترس", "Fear") : tr("میانه", "Mid")}
-              d={tr("شاخص Alternative.me. طمع داغ، امتیاز انباشت را کمی کم می‌کند.", "The Alternative.me index. Hot greed trims the accumulation score slightly.")}
+              s={tr(mood.labelFa, mood.labelEn)}
+              d={tr(mood.noteFa, mood.noteEn)}
             />
           </div>
 
