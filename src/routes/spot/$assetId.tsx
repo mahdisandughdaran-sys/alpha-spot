@@ -173,10 +173,17 @@ function SpotDeskPage() {
                 )}
               </p>
             </div>
-            <Button variant="outline" className="h-11 shrink-0" onClick={refreshBoard} disabled={status === "loading" || refreshing}>
-              {refreshing ? <LoaderCircle className="size-4 animate-spin" /> : null}
-              {tr("تحلیل دوباره", "Run again")}
-            </Button>
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+              <Button variant="outline" asChild className="h-11">
+                <Link to="/" hash="candles">
+                  {tr("کندل‌شناسی", "Candlestick study")}
+                </Link>
+              </Button>
+              <Button variant="outline" className="h-11" onClick={refreshBoard} disabled={status === "loading" || refreshing}>
+                {refreshing ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                {tr("تحلیل دوباره", "Run again")}
+              </Button>
+            </div>
           </div>
         </header>
 

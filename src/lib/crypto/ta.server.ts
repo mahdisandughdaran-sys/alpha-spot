@@ -45,7 +45,7 @@ function candlesFrom(rows: RawKline[]): Candle[] {
   return out;
 }
 
-async function fetchCandles(symbol: string, interval: IntervalId): Promise<Candle[] | null> {
+export async function fetchCandles(symbol: string, interval: IntervalId): Promise<Candle[] | null> {
   const hosts = ["https://data-api.binance.vision", "https://api.binance.com"];
   for (const host of hosts) {
     const url = `${host}/api/v3/klines?symbol=${symbol}USDT&interval=${interval}&limit=320`;

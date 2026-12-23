@@ -29,6 +29,7 @@ import { VenuePanel } from "@/components/desk/venue-panel";
 import { OpportunityPanel } from "@/components/desk/opportunity-panel";
 import { ConfluencePanel } from "@/components/desk/confluence-panel";
 import { TechnicalPanel } from "@/components/desk/technical-panel";
+import { CandleStudyPanel } from "@/components/desk/candle-study";
 import { ValidityBoard } from "@/components/desk/validity-board";
 import { runSpotAnalysis } from "@/lib/crypto/analyze";
 import type { WeightCuts } from "@/lib/crypto/lens";
@@ -628,6 +629,16 @@ function Home() {
                 size="lg"
                 variant="outline"
                 onClick={() => {
+                  document.getElementById("candles")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className="h-12 min-w-44"
+              >
+                {tr("کندل‌شناسی", "Candlestick study")}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => {
                   setFlowOnly(false);
                   if (status === "done") {
                     setTab("ta");
@@ -697,6 +708,8 @@ function Home() {
         <IntelDesk />
 
         <MacroRail news={news} />
+
+        <CandleStudyPanel />
 
         {status !== "done" && status !== "loading" && techOnly ? (
           <div className="flex flex-col gap-4">
@@ -780,6 +793,13 @@ function Home() {
               live={live}
             />
             <nav className="flex gap-1 overflow-x-auto rounded-lg bg-surface p-1 shadow-[var(--shadow-border)]">
+              <button
+                type="button"
+                onClick={() => document.getElementById("candles")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className="h-11 min-w-20 flex-1 rounded-md px-3 text-sm text-fg"
+              >
+                {tr("کندل‌شناسی", "Candles")}
+              </button>
               {(
                 [
                   ["machine", tr("بلیت", "Ticket")],
