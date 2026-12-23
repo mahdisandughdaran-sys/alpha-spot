@@ -5,7 +5,8 @@ import { useI18n } from "@/lib/i18n/locale";
 import { msg } from "@/lib/i18n/lex";
 import { PATTERNS, patternInfo, studyCandles, type CandleStudy, type PatternBias, type PatternId, type SketchBar, type StudyCandle } from "@/lib/crypto/candles";
 import { loadPublicCandles } from "@/lib/crypto/public-candles";
-import { formatPx, normalizeSymbol, type IntervalId } from "@/lib/crypto/ta";
+import { formatPx, normalizeSymbol, type Candle, type IntervalId } from "@/lib/crypto/ta";
+import { CandlePathStage } from "@/components/desk/candle-path";
 
 const QUICK = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "AVAX", "LINK", "TON"] as const;
 
@@ -33,30 +34,41 @@ export function CandleStudyPanel() {
   const [draft, setDraft] = useState("BTC");
   const [interval, setIntervalId] = useState<IntervalId>("1d");
   const [study, setStudy] = useState<CandleStudy | null>(null);
+  const [candles, setCandles] = useState<Candle[] | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [focus, setFocus] = useState<PatternId | null>(null);
 
   useEffect(() => {
     let stop = false;
-    setPhase("loading");
-    setError(null);
-    void loadPublicCandles(symbol, interval)
-      .then((candles) => {
-        if (stop) return;
-        const next = studyCandles({ symbol, interval, candles });
-        if (!next) throw new Error(msg("کندل برای کندل‌شناسی کافی نیست.", "There are not enough candles for this study."));
-        setStudy(next);
-        setPhase("ready");
-        setFocus(next.hits[0]?.id ?? null);
-      })
-      .catch((err: unknown) => {
-        if (stop) return;
-        setPhase("error");
-        setError(err instanceof Error ? err.message : msg("خواندن کندل انجام نشد.", "The candles could not be read."));
-      });
+    let first = true;
+    const run = () => {
+      if (first) {
+        setPhase("loading");
+        setError(null);
+      }
+      void loadPublicCandles(symbol, interval)
+        .then((rows) => {
+          if (stop) return;
+          const next = studyCandles({ symbol, interval, candles: rows });
+          if (!next) throw new Error(msg("کندل برای کندل‌شناسی کافی نیست.", "There are not enough candles for this study."));
+          setCandles(rows);
+          setStudy(next);
+          setPhase("ready");
+          if (first) setFocus(next.hits[0]?.id ?? null);
+          first = false;
+        })
+        .catch((err: unknown) => {
+          if (stop || !first) return;
+          setPhase("error");
+          setError(err instanceof Error ? err.message : msg("خواندن کندل انجام نشد.", "The candles could not be read."));
+        });
+    };
+    run();
+    const timer = window.setInterval(run, 25_000);
     return () => {
       stop = true;
+      window.clearInterval(timer);
     };
   }, [symbol, interval]);
 
@@ -165,6 +177,8 @@ export function CandleStudyPanel() {
           </div>
 
           <CandleChart study={study} focus={focus} locale={locale} />
+
+          {candles ? <CandlePathStage key={`${study.symbol}-${study.interval}-${focus ?? "none"}`} candles={candles} study={study} focus={focus} /> : null}
 
           <div className="grid gap-2 sm:grid-cols-3">
             <Stat label={tr("بدنه", "Body")} value={`${study.lastClosed.bodyPct}%`} />

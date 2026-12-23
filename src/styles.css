@@ -195,6 +195,22 @@
   }
 }
 
+.path-flow {
+  stroke-dasharray: 5 4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .path-flow {
+    animation: path-flow 1.4s linear infinite;
+  }
+}
+
+@keyframes path-flow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
 @keyframes flash-up {
   0% {
     background: var(--color-up-dim);
