@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle } from "lucide-react";
 import { formatPct } from "@/components/desk/format";
 import { useI18n } from "@/lib/i18n/locale";
 import { msg } from "@/lib/i18n/lex";
-import { loadTechnical } from "@/lib/crypto/ta-call";
-import { formatPx, normalizeSymbol, type ChartBar, type ChartMark, type IntervalId, type TaRead } from "@/lib/crypto/ta";
+import { loadPublicCandles } from "@/lib/crypto/public-candles";
+import { formatPx, normalizeSymbol, readChart, type ChartBar, type ChartMark, type IntervalId, type TaRead } from "@/lib/crypto/ta";
 
 const QUICK = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "AVAX", "LINK", "TON"] as const;
 
@@ -17,7 +16,6 @@ const INTERVALS: { id: IntervalId; fa: string; en: string }[] = [
 
 export function TechnicalPanel({ defaultSymbol = "BTC" }: { defaultSymbol?: string }) {
   const { tr, locale } = useI18n();
-  const run = useServerFn(loadTechnical);
   const [symbol, setSymbol] = useState(() => normalizeSymbol(defaultSymbol) ?? "BTC");
   const [draft, setDraft] = useState(symbol);
   const [interval, setIntervalId] = useState<IntervalId>("1d");
@@ -39,9 +37,11 @@ export function TechnicalPanel({ defaultSymbol = "BTC" }: { defaultSymbol?: stri
     let stop = false;
     setPhase("loading");
     setError(null);
-    void run({ data: { symbol, interval } })
-      .then((next) => {
+    void loadPublicCandles(symbol, interval)
+      .then((candles) => {
         if (stop) return;
+        const next = readChart({ symbol, interval, candles });
+        if (!next) throw new Error(msg("کندل برای این خواندن کافی نیست.", "There are not enough candles for this reading."));
         setRead(next);
         setPhase("ready");
         setActive(null);
@@ -54,7 +54,7 @@ export function TechnicalPanel({ defaultSymbol = "BTC" }: { defaultSymbol?: stri
     return () => {
       stop = true;
     };
-  }, [symbol, interval, run]);
+  }, [symbol, interval]);
 
   const tone =
     read?.bias === "bull" ? "text-up bg-up-dim" : read?.bias === "bear" ? "text-down bg-down-dim" : "text-muted bg-elevated";

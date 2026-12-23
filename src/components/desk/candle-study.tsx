@@ -1,11 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle } from "lucide-react";
 import { formatPct } from "@/components/desk/format";
 import { useI18n } from "@/lib/i18n/locale";
 import { msg } from "@/lib/i18n/lex";
-import { PATTERNS, patternInfo, type CandleStudy, type PatternBias, type PatternId, type SketchBar, type StudyCandle } from "@/lib/crypto/candles";
-import { loadCandleStudyFn } from "@/lib/crypto/candles-call";
+import { PATTERNS, patternInfo, studyCandles, type CandleStudy, type PatternBias, type PatternId, type SketchBar, type StudyCandle } from "@/lib/crypto/candles";
+import { loadPublicCandles } from "@/lib/crypto/public-candles";
 import { formatPx, normalizeSymbol, type IntervalId } from "@/lib/crypto/ta";
 
 const QUICK = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "AVAX", "LINK", "TON"] as const;
@@ -30,7 +29,6 @@ function biasClass(bias: PatternBias): string {
 
 export function CandleStudyPanel() {
   const { tr, locale } = useI18n();
-  const run = useServerFn(loadCandleStudyFn);
   const [symbol, setSymbol] = useState("BTC");
   const [draft, setDraft] = useState("BTC");
   const [interval, setIntervalId] = useState<IntervalId>("1d");
@@ -43,9 +41,11 @@ export function CandleStudyPanel() {
     let stop = false;
     setPhase("loading");
     setError(null);
-    void run({ data: { symbol, interval } })
-      .then((next) => {
+    void loadPublicCandles(symbol, interval)
+      .then((candles) => {
         if (stop) return;
+        const next = studyCandles({ symbol, interval, candles });
+        if (!next) throw new Error(msg("کندل برای کندل‌شناسی کافی نیست.", "There are not enough candles for this study."));
         setStudy(next);
         setPhase("ready");
         setFocus(next.hits[0]?.id ?? null);
@@ -58,7 +58,7 @@ export function CandleStudyPanel() {
     return () => {
       stop = true;
     };
-  }, [symbol, interval, run]);
+  }, [symbol, interval]);
 
   const recent = (study?.hits ?? []).filter((hit) => hit.ago <= 8).slice(0, 4);
 
