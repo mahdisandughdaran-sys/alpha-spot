@@ -27,14 +27,20 @@ export function CandlePathStage({
   candles,
   study,
   focus,
+  anchorT,
 }: {
   candles: Candle[];
   study: CandleStudy;
   focus: PatternId | null;
+  anchorT?: number | null;
 }) {
   const { tr, locale } = useI18n();
   const id = focus ?? study.hits[0]?.id ?? null;
-  const hit = id ? (study.hits.find((row) => row.id === id) ?? null) : null;
+  const hit = id
+    ? (study.hits.find((row) => row.id === id && (anchorT == null || anchorT <= 0 || row.t === anchorT)) ??
+      study.hits.find((row) => row.id === id) ??
+      null)
+    : null;
   const closed = useMemo(() => closedCandles(candles), [candles]);
   const anchorEnd = hit ? closed.length - 1 - hit.ago : undefined;
   const model = useMemo(() => {

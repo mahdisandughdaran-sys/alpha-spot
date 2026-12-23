@@ -20,7 +20,13 @@ export type PatternId =
   | "bull-marubozu"
   | "bear-marubozu"
   | "spinning-top"
-  | "doji";
+  | "doji"
+  | "tweezer-bottom"
+  | "tweezer-top"
+  | "three-inside-up"
+  | "three-inside-down"
+  | "bull-belt"
+  | "bear-belt";
 
 export type PatternBias = "bull" | "bear" | "neutral";
 
@@ -272,6 +278,80 @@ export const PATTERNS: PatternInfo[] = [
     lessonEn: "The body is very thin against the whole range; open and close are almost the same and both wicks show. Nobody closed the market in that candle. A doji in the middle of a trend is not a reversal by itself.",
     sketch: [{ o: 0.5, h: 0.78, l: 0.22, c: 0.52 }],
   },
+  {
+    id: "tweezer-bottom",
+    nameFa: "انبرک کف",
+    nameEn: "Tweezer bottom",
+    bias: "bull",
+    bars: 2,
+    lessonFa: "بعد از نزول، کف دو کندل تقریباً یکی است: اولی نزولی و دومی صعودی که بالاتر می‌بندد. یعنی همان قیمت پایین دو بار رد شده. تا وقتی بالای بدنهٔ دوم بسته نشود، فقط یک کف دوباره دیده‌شده است.",
+    lessonEn: "After a drop, two lows land almost on the same price: a bearish candle, then a bullish one that closes higher. That low was rejected twice. Until price closes above the second body, it is only a retested low.",
+    sketch: [
+      { o: 0.72, h: 0.78, l: 0.22, c: 0.34 },
+      { o: 0.3, h: 0.68, l: 0.22, c: 0.62 },
+    ],
+  },
+  {
+    id: "tweezer-top",
+    nameFa: "انبرک سقف",
+    nameEn: "Tweezer top",
+    bias: "bear",
+    bars: 2,
+    lessonFa: "بعد از صعود، سقف دو کندل تقریباً یکی است. کندل دوم نزولی است و پایین‌تر از بستن قبلی تمام می‌شود. سقف دو بار پس زده شده، نه اینکه فروش از قبل تمام شده باشد.",
+    lessonEn: "After a rise, two highs land almost on the same price. The second candle is bearish and finishes under the prior close. The high was rejected twice; selling is not already finished.",
+    sketch: [
+      { o: 0.32, h: 0.8, l: 0.26, c: 0.7 },
+      { o: 0.74, h: 0.8, l: 0.34, c: 0.4 },
+    ],
+  },
+  {
+    id: "three-inside-up",
+    nameFa: "سه داخل صعودی",
+    nameEn: "Three inside up",
+    bias: "bull",
+    bars: 3,
+    lessonFa: "هارامی صعودی به‌تنهایی مکث است. اینجا کندل سوم صعودی بالای سقف بدنهٔ مادر می‌بندد. یعنی تردید داخل کندل نزولی، با یک بستن بالاتر تأیید شده. هنوز دستور خرید نیست.",
+    lessonEn: "A bullish harami alone is a pause. Here the third candle closes above the mother candle’s body. The hesitation inside the bearish candle was confirmed by a higher close. It is still not a buy order.",
+    sketch: [
+      { o: 0.78, h: 0.84, l: 0.22, c: 0.28 },
+      { o: 0.4, h: 0.52, l: 0.36, c: 0.48 },
+      { o: 0.46, h: 0.86, l: 0.42, c: 0.8 },
+    ],
+  },
+  {
+    id: "three-inside-down",
+    nameFa: "سه داخل نزولی",
+    nameEn: "Three inside down",
+    bias: "bear",
+    bars: 3,
+    lessonFa: "بدنهٔ کوچک نزولی داخل بدنهٔ صعودی بزرگ می‌نشیند و کندل سوم زیر کف همان بدنه می‌بندد. مکث سقف، فقط وقتی این بستن را داشته باشد این نام را می‌گیرد.",
+    lessonEn: "A small bearish body sits inside a large bullish body, and the third candle closes under that body. A pause at the highs takes this name only with that close.",
+    sketch: [
+      { o: 0.26, h: 0.8, l: 0.2, c: 0.74 },
+      { o: 0.58, h: 0.66, l: 0.48, c: 0.52 },
+      { o: 0.54, h: 0.58, l: 0.16, c: 0.22 },
+    ],
+  },
+  {
+    id: "bull-belt",
+    nameFa: "کمربند صعودی",
+    nameEn: "Bullish belt hold",
+    bias: "bull",
+    bars: 1,
+    lessonFa: "بعد از نزول، کندل صعودی از کف خودش باز می‌شود و بدنه تقریباً تا سقف می‌رود. سایهٔ پایین ندارد؛ خریدار از اولین قیمت کندل غالب بوده. اگر وسط یک سقوط تند باشد، فقط قدرت همان کندل است.",
+    lessonEn: "After a drop, a bullish candle opens at its own low and the body runs almost to the high. There is no lower wick; buyers led from the first price of that candle. In a hard selloff it is only that candle’s strength.",
+    sketch: [{ o: 0.2, h: 0.84, l: 0.18, c: 0.78 }],
+  },
+  {
+    id: "bear-belt",
+    nameFa: "کمربند نزولی",
+    nameEn: "Bearish belt hold",
+    bias: "bear",
+    bars: 1,
+    lessonFa: "بعد از صعود، کندل نزولی از سقف خودش باز می‌شود و نزدیک کف بسته می‌شود. سایهٔ بالا کوتاه است. عرضه از ابتدای کندل دست بالا را داشته. بدون بستن کندل بعد، برگشت قطعی نیست.",
+    lessonEn: "After a rise, a bearish candle opens at its own high and closes near the low. The upper wick is short. Supply led from the open. Without the next close, the reversal is not settled.",
+    sketch: [{ o: 0.82, h: 0.86, l: 0.18, c: 0.24 }],
+  },
 ];
 
 const BY_ID = new Map(PATTERNS.map((row) => [row.id, row]));
@@ -382,6 +462,28 @@ export function matches(id: PatternId, candles: Candle[], index: number): boolea
   if (id === "hanging-man") return longLower(current) && trendAt(1) === "up";
   if (id === "inverted-hammer") return longUpper(current) && trendAt(1) === "down";
   if (id === "shooting-star") return longUpper(current) && trendAt(1) === "up";
+  if (id === "bull-belt") {
+    return (
+      index >= 1 &&
+      current.bull &&
+      current.ratio >= 0.72 &&
+      current.lower / current.range <= 0.06 &&
+      current.upper / current.range <= 0.18 &&
+      trendAt(1) === "down" &&
+      candles[index]!.open <= candles[index - 1]!.close
+    );
+  }
+  if (id === "bear-belt") {
+    return (
+      index >= 1 &&
+      current.bear &&
+      current.ratio >= 0.72 &&
+      current.lower / current.range <= 0.18 &&
+      current.upper / current.range <= 0.06 &&
+      trendAt(1) === "up" &&
+      candles[index]!.open >= candles[index - 1]!.close
+    );
+  }
   if (!prev) return false;
   if (id === "bull-engulf") {
     return (
@@ -435,6 +537,33 @@ export function matches(id: PatternId, candles: Candle[], index: number): boolea
   }
   if (id === "bull-harami") return trendAt(2) === "down" && prev.bear && current.bull && insideBody(current, prev);
   if (id === "bear-harami") return trendAt(2) === "up" && prev.bull && current.bear && insideBody(current, prev);
+  if (id === "tweezer-bottom" || id === "tweezer-top") {
+    const a = candles[index - 1]!;
+    const b = candles[index]!;
+    const band = Math.max((a.high - a.low + b.high - b.low) / 2, Math.abs(b.close) * 0.0012);
+    if (id === "tweezer-bottom") {
+      return (
+        trendAt(2) === "down" &&
+        prev.bear &&
+        prev.ratio >= 0.35 &&
+        current.bull &&
+        current.ratio >= 0.25 &&
+        Math.abs(a.low - b.low) <= band * 0.12 &&
+        b.close > a.close &&
+        b.low <= prev.bodyBot
+      );
+    }
+    return (
+      trendAt(2) === "up" &&
+      prev.bull &&
+      prev.ratio >= 0.35 &&
+      current.bear &&
+      current.ratio >= 0.25 &&
+      Math.abs(a.high - b.high) <= band * 0.12 &&
+      b.close < a.close &&
+      b.high >= prev.bodyTop
+    );
+  }
   if (!first) return false;
   if (id === "morning-star") {
     const mid = (first.bodyTop + first.bodyBot) / 2;
@@ -492,6 +621,30 @@ export function matches(id: PatternId, candles: Candle[], index: number): boolea
       candles[index]!.open >= prev.bodyBot
     );
   }
+  if (id === "three-inside-up") {
+    return (
+      trendAt(3) === "down" &&
+      first.bear &&
+      first.ratio >= 0.45 &&
+      prev.bull &&
+      insideBody(prev, first) &&
+      current.bull &&
+      current.ratio >= 0.35 &&
+      candles[index]!.close > first.bodyTop
+    );
+  }
+  if (id === "three-inside-down") {
+    return (
+      trendAt(3) === "up" &&
+      first.bull &&
+      first.ratio >= 0.45 &&
+      prev.bear &&
+      insideBody(prev, first) &&
+      current.bear &&
+      current.ratio >= 0.35 &&
+      candles[index]!.close < first.bodyBot
+    );
+  }
   return false;
 }
 
@@ -500,7 +653,10 @@ export type StudyHit = {
   ago: number;
   span: number;
   bias: PatternBias;
+  /** Indexes into `chart` when the candles are inside that window. Empty when the hit is older. */
   marks: number[];
+  /** Open time of the candle that completes the pattern. */
+  t: number;
 };
 
 export type StudyCandle = {
@@ -531,7 +687,7 @@ export type CandleStudy = {
 };
 
 const CHART = 56;
-const LOOKBACK = 30;
+const MAX_PER_PATTERN = 12;
 
 function namesOn(candles: Candle[], index: number): PatternId[] {
   return PATTERNS.filter((row) => row.bars === 1 && matches(row.id, candles, index)).map((row) => row.id);
@@ -552,28 +708,29 @@ export function studyCandles(input: {
   const chartSrc = input.candles.slice(-CHART);
   const chartStart = input.candles.length - chartSrc.length;
   const hits: StudyHit[] = [];
-  const from = Math.max(0, closed.length - LOOKBACK);
   for (const info of PATTERNS) {
-    let found: number | null = null;
-    for (let i = closed.length - 1; i >= Math.max(from, info.bars - 1); i--) {
-      if (matches(info.id, closed, i)) {
-        found = i;
-        break;
+    let kept = 0;
+    let lastEnd = Infinity;
+    for (let i = closed.length - 1; i >= info.bars - 1; i--) {
+      if (lastEnd - i < info.bars) continue;
+      if (!matches(info.id, closed, i)) continue;
+      const marks: number[] = [];
+      for (let k = 0; k < info.bars; k++) {
+        const local = i - k - chartStart;
+        if (local >= 0 && local < chartSrc.length) marks.push(local);
       }
+      hits.push({
+        id: info.id,
+        ago: closed.length - 1 - i,
+        span: info.bars,
+        bias: info.bias,
+        marks: marks.sort((a, b) => a - b),
+        t: closed[i]!.t,
+      });
+      lastEnd = i;
+      kept += 1;
+      if (kept >= MAX_PER_PATTERN) break;
     }
-    if (found == null) continue;
-    const marks: number[] = [];
-    for (let k = 0; k < info.bars; k++) {
-      const local = found - k - chartStart;
-      if (local >= 0 && local < chartSrc.length) marks.push(local);
-    }
-    hits.push({
-      id: info.id,
-      ago: closed.length - 1 - found,
-      span: info.bars,
-      bias: info.bias,
-      marks: marks.sort((a, b) => a - b),
-    });
   }
   hits.sort((a, b) => a.ago - b.ago || a.span - b.span);
   const end = closed.length - 1;

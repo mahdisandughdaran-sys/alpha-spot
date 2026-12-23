@@ -186,6 +186,24 @@
   animation: flash-down 0.9s ease;
 }
 
+.pattern-frame rect {
+  fill: var(--color-warn-dim);
+  stroke: var(--color-warn);
+  stroke-width: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pattern-frame rect {
+    animation: pattern-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pattern-pulse {
+  50% {
+    stroke-opacity: 0.4;
+  }
+}
+
 @keyframes live-pulse {
   70% {
     box-shadow: 0 0 0 8px transparent;
