@@ -26,6 +26,7 @@ export type ChartBar = {
   lower: number | null;
   rsi: number | null;
   macd: number | null;
+  atr: number | null;
 };
 
 export type ChartMark = {
@@ -570,7 +571,7 @@ export function readChart(input: {
     squeeze ? "پهنای نوار از ۸۰٪ تاریخ اخیر خودش کمتر است؛ فشرده است، نه اینکه جهت بدهد." : "نوار نسبت به تاریخ اخیر خودش فشرده نیست."
   } ${
     atr != null && atrPct != null
-      ? `علامت زرد کوتاه کنار کندل آخر، یک ATR ۱۴ وایلدر است: ${formatPx(atr)}، یعنی حدود ${(atrPct * 100).toFixed(1)}٪ حرکت معمول. این فاصلهٔ نوسان است، نه حد ضرر.`
+      ? `نوار زردِ خط‌چین روی کندل‌های آخر، یک ATR ۱۴ وایلدر بالا و پایینِ قیمت بسته است: ${formatPx(atr)}، یعنی حدود ${(atrPct * 100).toFixed(1)}٪ حرکت معمول. لبهٔ نوار با هر کندل جابه‌جا می‌شود و خط صاف نیست. این فاصلهٔ نوسان است، نه حد ضرر.`
       : ""
   }`;
   const step3En = `The pale band around the candles is Bollinger: the 20-candle average, plus and minus two standard deviations. Price is ${
@@ -579,7 +580,7 @@ export function readChart(input: {
     squeeze ? "The band is narrower than 80% of its own recent history. That is compression, not a direction." : "The band is not compressed versus its own recent history."
   } ${
     atr != null && atrPct != null
-      ? `The short yellow mark beside the last candle is one Wilder ATR(14): ${formatPx(atr)}, about ${(atrPct * 100).toFixed(1)}% of usual movement. That is a volatility distance, not a stop order.`
+      ? `The dashed yellow sleeve on the latest candles is one Wilder ATR(14) above and below the close: ${formatPx(atr)}, about ${(atrPct * 100).toFixed(1)}% of usual movement. The edge moves with each candle; it is not a flat line. That distance is volatility, not a stop order.`
       : ""
   }`;
 
@@ -645,6 +646,7 @@ export function readChart(input: {
       lower: band?.lower ?? null,
       rsi: rsiLine[i] ?? null,
       macd: hist[i] ?? null,
+      atr: atrLine[i] ?? null,
     };
   });
 

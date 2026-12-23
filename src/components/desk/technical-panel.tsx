@@ -320,7 +320,7 @@ function Legend({ read }: { read: TaRead }) {
       </span>
       {read.atr != null ? (
         <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-0.5 bg-warn" />
+          <span className="h-3 w-6 rounded-sm border border-dashed border-warn bg-warn-dim" />
           ATR <span className="num text-fg">{formatPx(read.atr)}</span>
         </span>
       ) : null}
@@ -384,14 +384,17 @@ function ChartFigure({ read, active, locale }: { read: TaRead; active: number | 
     min = Math.min(min, mark.price);
     max = Math.max(max, mark.price);
   }
-  const last = bars[bars.length - 1];
-  if (last && read.atr) {
-    min = Math.min(min, last.close - read.atr);
-    max = Math.max(max, last.close + read.atr * 0.25);
+  const atrFrom = Math.max(0, bars.length - 28);
+  for (let i = atrFrom; i < bars.length; i++) {
+    const bar = bars[i];
+    if (bar?.atr == null) continue;
+    min = Math.min(min, bar.close - bar.atr);
+    max = Math.max(max, bar.close + bar.atr);
   }
   if (!Number.isFinite(min) || !Number.isFinite(max) || min === max) {
-    min = (last?.close ?? 1) * 0.98;
-    max = (last?.close ?? 1) * 1.02;
+    const lastBar = bars[bars.length - 1];
+    min = (lastBar?.close ?? 1) * 0.98;
+    max = (lastBar?.close ?? 1) * 1.02;
   }
   const pad = (max - min) * 0.06;
   min -= pad;
@@ -405,6 +408,7 @@ function ChartFigure({ read, active, locale }: { read: TaRead; active: number | 
 
   const dim = (kind: number) => (active == null || active === kind ? 1 : 0.22);
   const candleW = Math.max(1.5, (plotW / n) * 0.62);
+  const last = bars[bars.length - 1];
   const hovered = hover != null ? bars[hover] : null;
   const dateLabel = hovered
     ? new Date(hovered.t).toLocaleString(locale === "en" ? "en-GB" : "fa-IR", {
@@ -420,6 +424,9 @@ function ChartFigure({ read, active, locale }: { read: TaRead; active: number | 
   const avg50 = linePath(bars, (bar) => bar.sma50, x, y);
   const avg200 = linePath(bars, (bar) => bar.sma200, x, y);
   const rsiPath = linePath(bars, (bar) => bar.rsi, x, yRsi);
+  const atrSleeve = atrBandPath(bars, atrFrom, x, y);
+  const atrTop = linePath(bars, (bar, i) => (i >= atrFrom && bar.atr != null ? bar.close + bar.atr : null), x, y);
+  const atrBot = linePath(bars, (bar, i) => (i >= atrFrom && bar.atr != null ? bar.close - bar.atr : null), x, y);
 
   function onMove(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -452,24 +459,33 @@ function ChartFigure({ read, active, locale }: { read: TaRead; active: number | 
         onPointerLeave={() => setHover(null)}
       >
         <Band d={band} opacity={dim(3)} />
+        {atrSleeve ? <path d={atrSleeve} fill="var(--color-warn)" opacity={0.18 * dim(3)} /> : null}
         {bars.map((bar, i) => (
           <Candle key={bar.t} bar={bar} x={x(i)} y={y} width={candleW} hot={hover === i} />
         ))}
+        {atrTop ? (
+          <path d={atrTop} fill="none" stroke="var(--color-warn)" strokeWidth={active === 3 ? 2.2 : 1.35} strokeDasharray="5 3" opacity={dim(3)} />
+        ) : null}
+        {atrBot ? (
+          <path d={atrBot} fill="none" stroke="var(--color-warn)" strokeWidth={active === 3 ? 2.2 : 1.35} strokeDasharray="5 3" opacity={dim(3)} />
+        ) : null}
         {avg200 ? <path d={avg200} fill="none" stroke="var(--color-accent)" strokeWidth={active === 1 ? 2.4 : 1.4} opacity={dim(1)} /> : null}
         {avg50 ? <path d={avg50} fill="none" stroke="var(--color-warn)" strokeWidth={active === 1 ? 2.4 : 1.4} opacity={dim(1)} /> : null}
         {read.marks.map((mark) => (
           <MarkLine key={mark.id} mark={mark} y={y(mark.price)} width={padL + plotW} opacity={markOpacity(mark.id, active)} />
         ))}
-        {last && read.atr ? (
-          <line
-            x1={x(bars.length - 1) + candleW * 0.8}
-            x2={x(bars.length - 1) + candleW * 0.8}
-            y1={y(last.close)}
-            y2={y(last.close - read.atr)}
-            stroke="var(--color-warn)"
-            strokeWidth={active === 3 ? 3 : 1.5}
+        {last && read.atr && atrTop ? (
+          <text
+            x={x(bars.length - 1) - candleW}
+            y={y(last.close + read.atr) - 4}
+            textAnchor="end"
+            fill="var(--color-warn)"
+            fontSize="11"
+            fontFamily="IBM Plex Mono"
             opacity={dim(3)}
-          />
+          >
+            ATR
+          </text>
         ) : null}
         {hover != null ? <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + priceH} stroke="var(--color-border-strong)" /> : null}
         <Axis min={min} max={max} y={y} x={padL + plotW + 8} />
@@ -589,17 +605,35 @@ function MarkLine({ mark, y, width, opacity }: { mark: ChartMark; y: number; wid
 
 function linePath(
   bars: ChartBar[],
-  pick: (bar: ChartBar) => number | null,
+  pick: (bar: ChartBar, index: number) => number | null,
   x: (i: number) => number,
   y: (price: number) => number,
 ): string {
   let d = "";
   bars.forEach((bar, i) => {
-    const value = pick(bar);
+    const value = pick(bar, i);
     if (value == null || !Number.isFinite(value)) return;
     d += `${d ? "L" : "M"}${x(i).toFixed(1)},${y(value).toFixed(1)}`;
   });
   return d;
+}
+
+function atrBandPath(
+  bars: ChartBar[],
+  from: number,
+  x: (i: number) => number,
+  y: (price: number) => number,
+): string {
+  const upper: string[] = [];
+  const lower: string[] = [];
+  for (let i = from; i < bars.length; i++) {
+    const bar = bars[i];
+    if (!bar || bar.atr == null) continue;
+    upper.push(`${x(i).toFixed(1)},${y(bar.close + bar.atr).toFixed(1)}`);
+    lower.push(`${x(i).toFixed(1)},${y(bar.close - bar.atr).toFixed(1)}`);
+  }
+  if (upper.length < 2) return "";
+  return `M${upper.join("L")}L${lower.reverse().join("L")}Z`;
 }
 
 function bandPath(bars: ChartBar[], x: (i: number) => number, y: (price: number) => number): string {

@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { Activity, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertStrip } from "@/components/desk/alert-strip";
-import { GithubStar } from "@/components/desk/github-star";
 import { HistoryPanel } from "@/components/desk/history-panel";
 import { KillSwitchBanner } from "@/components/desk/kill-switch-banner";
 import { MacroRail } from "@/components/desk/macro-rail";
@@ -559,7 +558,6 @@ function Home() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <LocaleSwitch />
-              <GithubStar />
               <LiveBadge state={sync} />
             </div>
           </div>
