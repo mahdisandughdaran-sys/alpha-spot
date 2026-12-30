@@ -6,7 +6,7 @@ import {
   type FlowCandle,
   type HeatCandle,
 } from "./confluence.ts";
-import { projectEstimatedTape } from "./liq-tape.ts";
+import { buildFeedTape, projectEstimatedTape, type LiqPrint, type LiqTapeSide } from "./liq-tape.ts";
 
 const SPOT = "https://data-api.binance.vision/api/v3/klines";
 const FAPI = "https://fapi.binance.com";
@@ -198,7 +198,11 @@ export async function loadConfluence(symbol: string): Promise<ConfluenceReport> 
   if (!flow) throw new Error("کندل جریان حجم ناقص بود.");
   const price = spot[spot.length - 1]!.close;
 
-  const [heat, skew] = await Promise.all([loadHeat(base, spot), loadSkew(base, price)]);
+  const [heat, skew, prints] = await Promise.all([
+    loadHeat(base, spot),
+    loadSkew(base, price),
+    loadLiquidationPrints(base),
+  ]);
   const map = buildLiquidationMap(heat.candles, price, {
     longShortRatio: skew.longShortRatio,
     funding8h: skew.funding8h,
@@ -212,13 +216,21 @@ export async function loadConfluence(symbol: string): Promise<ConfluenceReport> 
     futuresBuyRatio4h: skew.futuresBuyRatio4h,
   });
   const generatedAt = new Date().toISOString();
-  const tape = projectEstimatedTape({
-    symbol: base,
-    price,
-    candles: spot,
-    map,
-    generatedAt,
-  });
+  const tape =
+    buildFeedTape({
+      symbol: base,
+      price,
+      candles: spot,
+      prints,
+      generatedAt,
+    }) ??
+    projectEstimatedTape({
+      symbol: base,
+      price,
+      candles: spot,
+      map,
+      generatedAt,
+    });
 
   const row: ConfluenceReport = {
     symbol: base,
@@ -237,4 +249,154 @@ export async function loadConfluence(symbol: string): Promise<ConfluenceReport> 
   };
   memory.set(base, { at: Date.now(), row });
   return row;
+}
+
+const HOUR_MS = 3_600_000;
+const PRINT_WINDOW = 24 * HOUR_MS;
+const SPEC_TTL = 6 * HOUR_MS;
+
+type ContractSpec = { ctVal: number; usdQuoted: boolean };
+
+const okxSpecCache = new Map<string, { at: number; spec: ContractSpec | null }>();
+const gateMultCache = new Map<string, { at: number; mult: number | null }>();
+
+type OkxDetail = { bkPx?: string; posSide?: string; side?: string; sz?: string; ts?: string };
+type GateLiq = { size?: string; fill_price?: string; time?: number };
+
+/**
+ * Public liquidation prints for the last 24h.
+ * OKX `before` is the older bound and `after` the newer one — the published
+ * wording is reversed and returns an empty page.
+ * Gate's buffer is short; it only thickens the latest hours.
+ * Never throws: an empty list keeps the leverage scaffold.
+ */
+async function loadLiquidationPrints(base: string): Promise<LiqPrint[]> {
+  try {
+    const specPromise = okxContract(base);
+    const gatePromise = gatePrints(base);
+    const spec = await specPromise;
+    const [okx, gate] = await Promise.all([spec ? okxPrints(base, spec) : Promise.resolve([]), gatePromise]);
+    return dedupePrints([...okx, ...gate]);
+  } catch {
+    return [];
+  }
+}
+
+async function okxContract(base: string): Promise<ContractSpec | null> {
+  const hit = okxSpecCache.get(base);
+  if (hit && Date.now() - hit.at < SPEC_TTL) return hit.spec;
+  const json = await fetchJson<{ data?: { ctVal?: string; ctValCcy?: string }[] }>(
+    `${OKX}/api/v5/public/instruments?instType=SWAP&instId=${base}-USDT-SWAP`,
+    5000,
+  );
+  const row = json?.data?.[0];
+  const ctVal = num(row?.ctVal);
+  const ccy = (row?.ctValCcy ?? "").toUpperCase();
+  const spec = ctVal != null && ctVal > 0 ? { ctVal, usdQuoted: ccy === "USDT" || ccy === "USD" } : null;
+  okxSpecCache.set(base, { at: Date.now(), spec });
+  return spec;
+}
+
+async function okxPrints(base: string, spec: ContractSpec): Promise<LiqPrint[]> {
+  const now = Date.now();
+  const aligned = Math.floor((now - PRINT_WINDOW) / HOUR_MS) * HOUR_MS;
+  const pending: { start: number; end: number }[] = [];
+  for (let t = aligned; t < now; t += HOUR_MS) pending.push({ start: t, end: Math.min(now, t + HOUR_MS) });
+
+  const prints: LiqPrint[] = [];
+  let budget = 40;
+  while (pending.length && budget > 0) {
+    const wave = pending.splice(0, 8);
+    budget -= wave.length;
+    const pages = await Promise.all(wave.map((span) => okxWindow(base, span.start, span.end)));
+    for (let i = 0; i < wave.length; i++) {
+      const details = pages[i];
+      const span = wave[i]!;
+      if (!details) continue;
+      if (details.length >= 100 && span.end - span.start > 15 * 60 * 1000 && budget > 0) {
+        const mid = span.start + Math.floor((span.end - span.start) / 2);
+        pending.push({ start: span.start, end: mid }, { start: mid, end: span.end });
+        continue;
+      }
+      for (const row of details) {
+        const print = okxPrint(row, spec);
+        if (print) prints.push(print);
+      }
+    }
+  }
+  return prints;
+}
+
+async function okxWindow(base: string, start: number, end: number): Promise<OkxDetail[] | null> {
+  const json = await fetchJson<{ data?: { details?: OkxDetail[] }[] }>(
+    `${OKX}/api/v5/public/liquidation-orders?instType=SWAP&uly=${base}-USDT&state=filled&limit=100&before=${start}&after=${end}`,
+    5000,
+  );
+  if (!json) return null;
+  return json.data?.[0]?.details ?? [];
+}
+
+function okxPrint(row: OkxDetail, spec: ContractSpec): LiqPrint | null {
+  const price = num(row.bkPx);
+  const sz = num(row.sz);
+  const t = num(row.ts);
+  if (price == null || sz == null || t == null || !(price > 0) || !(sz > 0) || !(t > 0)) return null;
+  const notionalUsd = spec.usdQuoted ? sz * spec.ctVal : sz * spec.ctVal * price;
+  if (!(notionalUsd > 0)) return null;
+  return { t, price, notionalUsd, side: okxSide(row) };
+}
+
+function okxSide(row: OkxDetail): LiqTapeSide {
+  if (row.posSide === "short") return "short";
+  if (row.posSide === "long") return "long";
+  return row.side === "buy" ? "short" : "long";
+}
+
+async function gatePrints(base: string): Promise<LiqPrint[]> {
+  const mult = await gateMultiplier(base);
+  if (mult == null) return [];
+  const rows = await fetchJson<GateLiq[]>(
+    `https://api.gateio.ws/api/v4/futures/usdt/liq_orders?contract=${base}_USDT&limit=1000`,
+    5000,
+  );
+  if (!Array.isArray(rows)) return [];
+  const out: LiqPrint[] = [];
+  for (const row of rows) {
+    const size = num(row.size);
+    const price = num(row.fill_price);
+    const time = num(row.time);
+    if (size == null || price == null || time == null || !(price > 0) || size === 0) continue;
+    out.push({
+      t: time < 1e12 ? time * 1000 : time,
+      price,
+      notionalUsd: Math.abs(size) * mult * price,
+      side: size < 0 ? "long" : "short",
+    });
+  }
+  return out;
+}
+
+async function gateMultiplier(base: string): Promise<number | null> {
+  const hit = gateMultCache.get(base);
+  if (hit && Date.now() - hit.at < SPEC_TTL) return hit.mult;
+  const json = await fetchJson<{ quanto_multiplier?: string }>(
+    `https://api.gateio.ws/api/v4/futures/usdt/contracts/${base}_USDT`,
+    4000,
+  );
+  const mult = num(json?.quanto_multiplier);
+  const value = mult != null && mult > 0 ? mult : null;
+  gateMultCache.set(base, { at: Date.now(), mult: value });
+  return value;
+}
+
+function dedupePrints(prints: LiqPrint[]): LiqPrint[] {
+  const seen = new Set<string>();
+  const out: LiqPrint[] = [];
+  for (const print of prints) {
+    const key = `${print.t}|${print.price}|${print.side}|${Math.round(print.notionalUsd)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(print);
+  }
+  return out;
 }

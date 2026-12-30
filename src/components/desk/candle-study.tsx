@@ -160,6 +160,7 @@ export function CandleStudyPanel() {
             aria-label={tr("نماد", "Symbol")}
             className="num h-11 min-w-0 flex-1 rounded-md bg-bg px-3 text-sm text-fg outline-none"
             placeholder="BTC"
+            suppressHydrationWarning
           />
           <button type="submit" className="h-11 rounded-md bg-accent px-4 text-sm text-accent-fg">
             {tr("خواندن کندل", "Read candles")}

@@ -103,7 +103,7 @@ export type ConfluenceReport = {
   candleSource: "futures" | "spot";
   flow: FlowRead;
   map: LiqMap;
-  /** Price × time liquidation chart. Scaffold until a feed replaces the builder. */
+  /** Price × time liquidation chart. `source: "feed"` is public liquidation prints. */
   tape: LiqTape;
   funding8h: number | null;
   openInterestUsd: number | null;

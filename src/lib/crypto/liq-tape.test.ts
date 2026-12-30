@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FlowCandle, LiqMap } from "./confluence.ts";
-import { poolLevels, projectEstimatedTape } from "./liq-tape.ts";
+import { buildFeedTape, poolLevels, projectEstimatedTape, type LiqPrint } from "./liq-tape.ts";
 
 function candles(n: number): FlowCandle[] {
   const out: FlowCandle[] = [];
@@ -64,4 +64,51 @@ test("an empty map still returns a spot level the chart can draw", () => {
   assert.equal(tape.cells.length, 0);
   assert.deepEqual(poolLevels(tape), []);
   assert.equal(tape.levels[0]?.kind, "spot");
+});
+
+test("feed tape bins prints by hour and price and prefers unswept pools", () => {
+  const bars = candles(3);
+  const t0 = bars[0]!.t;
+  const prints: LiqPrint[] = [
+    { t: t0 + 10, price: 110, notionalUsd: 1000, side: "short" },
+    { t: t0 + 2 * 3_600_000 + 10, price: 108, notionalUsd: 400, side: "short" },
+    { t: t0 + 10, price: 92, notionalUsd: 5000, side: "long" },
+    { t: t0 + 10, price: 90, notionalUsd: 800, side: "long" },
+  ];
+  bars[1] = { ...bars[1]!, high: 111, low: 99, close: 105 };
+  bars[2] = { ...bars[2]!, high: 106, low: 91, close: 104 };
+  const tape = buildFeedTape({
+    symbol: "BTC",
+    price: 104,
+    candles: bars,
+    prints,
+    generatedAt: "2026-12-30T00:00:00.000Z",
+  });
+  assert.ok(tape);
+  assert.equal(tape.source, "feed");
+  assert.equal(tape.cells.length, 4);
+  for (const cell of tape.cells) {
+    assert.ok(cell.intensity > 0 && cell.intensity <= 1);
+    assert.ok(cell.t === bars[0]!.t || cell.t === bars[2]!.t);
+  }
+  const brightest = tape.cells.find((cell) => cell.intensity === 1);
+  assert.equal(brightest?.side, "long");
+  const pools = poolLevels(tape).map((level) => level.price);
+  assert.equal(pools.length, 2);
+  assert.ok(Math.abs(pools[0]! - 108) < 0.6);
+  assert.ok(Math.abs(pools[1]! - 90) < 0.6);
+  assert.ok(tape.levels.some((level) => level.kind === "spot" && level.price === 104));
+});
+
+test("an empty print list is not a feed", () => {
+  assert.equal(
+    buildFeedTape({
+      symbol: "ETH",
+      price: 50,
+      candles: candles(4),
+      prints: [],
+      generatedAt: "2026-12-30T00:00:00.000Z",
+    }),
+    null,
+  );
 });
