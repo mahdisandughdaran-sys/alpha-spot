@@ -6,6 +6,7 @@ import {
   type FlowCandle,
   type HeatCandle,
 } from "./confluence.ts";
+import { projectEstimatedTape } from "./liq-tape.ts";
 
 const SPOT = "https://data-api.binance.vision/api/v3/klines";
 const FAPI = "https://fapi.binance.com";
@@ -210,15 +211,24 @@ export async function loadConfluence(symbol: string): Promise<ConfluenceReport> 
     longShortRatio: skew.longShortRatio,
     futuresBuyRatio4h: skew.futuresBuyRatio4h,
   });
+  const generatedAt = new Date().toISOString();
+  const tape = projectEstimatedTape({
+    symbol: base,
+    price,
+    candles: spot,
+    map,
+    generatedAt,
+  });
 
   const row: ConfluenceReport = {
     symbol: base,
     pair: `${base}/USDT`,
     price,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     candleSource: heat.source,
     flow,
     map,
+    tape,
     funding8h: skew.funding8h,
     openInterestUsd: skew.openInterestUsd,
     longShortRatio: skew.longShortRatio,

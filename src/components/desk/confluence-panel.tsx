@@ -7,6 +7,7 @@ import { readConfluence } from "@/lib/crypto/confluence-call";
 import { sizePosition, type ConfluenceReport, type Decision, type FlowLabel } from "@/lib/crypto/confluence";
 import { loadDeskSettings, saveDeskSettings } from "@/lib/crypto/desk-client";
 import { formatUsd } from "./format";
+import { LiqTapeChart } from "./liq-tape-chart";
 import { useI18n } from "@/lib/i18n/locale";
 
 const COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "TON", "DOGE", "LINK", "AVAX", "SUI"];
@@ -313,6 +314,9 @@ export function ConfluencePanel({ defaultSymbol }: { defaultSymbol: string }) {
               />
               <Stat k={tr("لانگ/شورت", "Long/short")} v={report.longShortRatio == null ? "—" : report.longShortRatio.toFixed(2)} />
             </dl>
+            <div className="mt-4">
+              <LiqTapeChart tape={report.tape} />
+            </div>
             <div className="mt-4 flex max-h-80 flex-col gap-1 overflow-y-auto" dir="ltr">
               <Heatmap price={report.price} bins={report.map.bins} />
             </div>
